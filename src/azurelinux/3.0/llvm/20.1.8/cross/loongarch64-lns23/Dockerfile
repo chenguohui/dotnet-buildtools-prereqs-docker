@@ -40,6 +40,7 @@ ARG ROOTFS_DIR
 #   binutils                              - readelf/objdump/nm/strings/ar
 #   tar/gzip/xz                           - source archives
 #   make/patch/diffutils                  - Makefile-based third-party builds
+#   autoconf/automake/libtool/m4          - autotools-based third-party builds
 #   pkgconf                               - configure scripts using pkg-config
 RUN tdnf update -y && \
     tdnf install -y \
@@ -56,6 +57,10 @@ RUN tdnf update -y && \
         make \
         patch \
         diffutils \
+        autoconf \
+        automake \
+        libtool \
+        m4 \
         pkgconf && \
     tdnf clean all
 

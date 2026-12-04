@@ -8,7 +8,8 @@ Azure Linux 3.0 base. They are derived from the full .NET cross images
 - the clang resource directory (`/usr/local/lib/clang/<version>`),
 - the target sysroot (`/crossrootfs/loongarch64`),
 - the host tools needed by a typical `configure`/`make` build (`binutils`, `make`, `patch`,
-  `grep`/`sed`/`awk`, `findutils`, `tar`/`gzip`/`xz`, `pkgconf`, ...).
+  `autoconf`/`automake`/`libtool`/`m4`, `grep`/`sed`/`awk`, `findutils`, `tar`/`gzip`/`xz`,
+  `pkgconf`, ...).
 
 There is no .NET SDK/runtime, Azure CLI, PowerShell, Node.js or full LLVM installation.
 They are intended for projects such as SQLitePCLRaw that cross-compile a native library on
@@ -18,9 +19,9 @@ linux-x64 and do not need the .NET build environment.
 
 | Tag | Derived from | Compiler | Target | glibc baseline | Size |
 |---|---|---|---|---|---|
-| `azurelinux-3.0-llvm-22.1.8-cross-loongarch64-lns8` | `azurelinux-3.0-net10.0-cross-loongarch64-lns8` | Loongson LLVM fork 22.1.8 (`clang-22`) | lns8, old-world ABI | 2.28 | 861 MB |
-| `azurelinux-3.0-llvm-20.1.8-cross-loongarch64-lns23` | `azurelinux-3.0-net10.0-cross-loongarch64-lns23` | upstream LLVM 20.1.8 (`clang-20`) | lns23, new-world ABI | 2.38 | 1.07 GB |
-| `azurelinux-3.0-llvm-20.1.8-cross-loongarch64-musl` | `azurelinux-3.0-net10.0-cross-loongarch64-musl` | upstream LLVM 20.1.8 (`clang-20`) | musl, new-world ABI | n/a | 1.35 GB |
+| `azurelinux-3.0-llvm-22.1.8-cross-loongarch64-lns8` | `azurelinux-3.0-net10.0-cross-loongarch64-lns8` | Loongson LLVM fork 22.1.8 (`clang-22`) | lns8, old-world ABI | 2.28 | 963 MB |
+| `azurelinux-3.0-llvm-20.1.8-cross-loongarch64-lns23` | `azurelinux-3.0-net10.0-cross-loongarch64-lns23` | upstream LLVM 20.1.8 (`clang-20`) | lns23, new-world ABI | 2.38 | 1.17 GB |
+| `azurelinux-3.0-llvm-20.1.8-cross-loongarch64-musl` | `azurelinux-3.0-net10.0-cross-loongarch64-musl` | upstream LLVM 20.1.8 (`clang-20`) | musl, new-world ABI | n/a | 1.46 GB |
 
 For reference, the full parent images are 6.3-6.6 GB each.
 
