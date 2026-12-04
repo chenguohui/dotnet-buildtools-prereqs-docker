@@ -6,7 +6,9 @@ ARG ROOTFS_DIR
 # Use a network-allowed Debian mirror (deb.debian.org is blocked in network-restricted Azure build environments).
 # amd64/arm64 use the Azure-hosted mirror; loongarch64 uses the Debian Fastly CDN because
 # debian-archive.trafficmanager.net does not serve loongarch64 packages.
-RUN PYTHON_EXECUTABLE="$ROOTFS_PIP_HOME/bin/python" /scripts/eng/common/cross/build-rootfs.sh loongarch64 sid --skipunmount --skipemulation --debian-repo http://cdn-fastly.deb.debian.org/debian
+# Debian sid dropped liblldb-19-dev (the loongarch64 default in build-rootfs.sh); pass an
+# explicit version so the sysroot picks a package that still exists.
+RUN PYTHON_EXECUTABLE="$ROOTFS_PIP_HOME/bin/python" /scripts/eng/common/cross/build-rootfs.sh loongarch64 sid lldb23 --skipunmount --skipemulation --debian-repo http://cdn-fastly.deb.debian.org/debian
 
 RUN TARGET_TRIPLE="loongarch64-linux-gnu" && \
     GCC_VER=$(basename "$(find "$ROOTFS_DIR/usr/include/c++/" -mindepth 1 -maxdepth 1 -type d | sort -V | head -n1)") && \
