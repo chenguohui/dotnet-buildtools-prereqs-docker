@@ -15,6 +15,13 @@ name: Publish LoongArch images to GHCR
 #   cross/loongarch64-musl   -> crossdeps-builder-amd64, crossdeps-llvm-amd64
 #   cross/loongarch64-lns23  -> crossdeps-builder-amd64, crossdeps-llvm-amd64
 #   cross/loongarch64-lns8   -> crossdeps-builder-lns8-amd64, crossdeps-llvm-lns8-amd64
+#
+# The slim cross toolchain images under src/azurelinux/3.0/llvm/<ver>/cross/ are a second
+# layer on top of the full cross images: they COPY only clang/lld, the clang resource
+# directory and the sysroot out of cross/loongarch64-{lns8,lns23,musl} into an Azure Linux 3.0
+# base. They therefore run after those images and produce byte-identical binaries while
+# being ~5x smaller. The full images remain the source of truth for the toolchain version.
+#
 # Of the three upstream amd64 crossdeps images, crossdeps-builder-amd64 and crossdeps-llvm-
 # amd64 are *promoted* from MCR (pull/tag/push, no rebuild - rebuilding them would compile
 # the same LLVM from source for nothing), while crossdeps-amd64 is built here because that
@@ -77,7 +84,10 @@ jobs:
             azurelinux-3.0-net10.0-cross-loongarch64 \
             azurelinux-3.0-net10.0-cross-loongarch64-musl \
             azurelinux-3.0-net10.0-cross-loongarch64-lns23 \
-            azurelinux-3.0-net10.0-cross-loongarch64-lns8; do
+            azurelinux-3.0-net10.0-cross-loongarch64-lns8 \
+            azurelinux-3.0-llvm-22.1.8-cross-loongarch64-lns8 \
+            azurelinux-3.0-llvm-20.1.8-cross-loongarch64-lns23 \
+            azurelinux-3.0-llvm-20.1.8-cross-loongarch64-musl; do
             echo "  ghcr.io/${name}:${tag}"
           done
 
@@ -248,8 +258,41 @@ jobs:
         with:
           paths: src/azurelinux/3.0/net10.0/cross/loongarch64-lns8
 
-  verify:
+  # Slim versions of the cross images: same compiler, linker and sysroot, but only a few
+  # hundred MB of toolchain instead of the full .NET/CI environment. Each Dockerfile uses the
+  # corresponding full cross image as a COPY source, so these jobs wait for the full images.
+  # One runner per image: the parent is 6-6.5 GB and is pulled on every job.
+  build-slim-images:
     needs: [build-cross-images, build-cross-image-lns8]
+    if: ${{ !cancelled() && !failure() }}
+    runs-on: ${{ vars.BUILD_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        path:
+          - src/azurelinux/3.0/llvm/22.1.8/cross/loongarch64-lns8
+          - src/azurelinux/3.0/llvm/20.1.8/cross/loongarch64-lns23
+          - src/azurelinux/3.0/llvm/20.1.8/cross/loongarch64-musl
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
+          docker image prune -af || true
+          df -h /
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: ./.github/actions/imagebuilder-publish
+        with:
+          paths: ${{ matrix.path }}
+
+  verify:
+    needs: [build-cross-images, build-cross-image-lns8, build-slim-images]
     if: ${{ !cancelled() && !failure() }}
     runs-on: ${{ vars.BUILD_RUNNER || 'ubuntu-latest' }}
     steps:
@@ -268,7 +311,10 @@ jobs:
             azurelinux-3.0-net10.0-cross-loongarch64 \
             azurelinux-3.0-net10.0-cross-loongarch64-musl \
             azurelinux-3.0-net10.0-cross-loongarch64-lns23 \
-            azurelinux-3.0-net10.0-cross-loongarch64-lns8; do
+            azurelinux-3.0-net10.0-cross-loongarch64-lns8 \
+            azurelinux-3.0-llvm-22.1.8-cross-loongarch64-lns8 \
+            azurelinux-3.0-llvm-20.1.8-cross-loongarch64-lns23 \
+            azurelinux-3.0-llvm-20.1.8-cross-loongarch64-musl; do
             docker manifest inspect "ghcr.io/${{ github.repository }}:${tag}" > /dev/null
             echo "OK  ghcr.io/${{ github.repository }}:${tag}"
           done
