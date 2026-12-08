@@ -55,6 +55,10 @@ on:
         description: 'Skip the crossdeps parents (promote + lns8 build) and only (re)build the cross images'
         type: boolean
         default: false
+      only_skiasharp:
+        description: 'Only build the -skiasharp images from the slim tags already published in GHCR'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -86,8 +90,11 @@ jobs:
             azurelinux-3.0-net10.0-cross-loongarch64-lns23 \
             azurelinux-3.0-net10.0-cross-loongarch64-lns8 \
             azurelinux-3.0-llvm-22.1.8-cross-loongarch64-lns8 \
+            azurelinux-3.0-llvm-22.1.8-cross-loongarch64-lns8-skiasharp \
             azurelinux-3.0-llvm-20.1.8-cross-loongarch64-lns23 \
-            azurelinux-3.0-llvm-20.1.8-cross-loongarch64-musl; do
+            azurelinux-3.0-llvm-20.1.8-cross-loongarch64-lns23-skiasharp \
+            azurelinux-3.0-llvm-20.1.8-cross-loongarch64-musl \
+            azurelinux-3.0-llvm-20.1.8-cross-loongarch64-musl-skiasharp; do
             echo "  ghcr.io/${name}:${tag}"
           done
 
@@ -96,7 +103,7 @@ jobs:
   # (crossdeps-amd64, the third one, is built by ImageBuilder in the job below.)
   promote-remote-parents:
     needs: preflight
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.skip_dependency_images == false }}
+    if: ${{ (github.event_name != 'workflow_dispatch' || inputs.skip_dependency_images == false) && inputs.only_skiasharp != true }}
     runs-on: ${{ vars.BUILD_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 120
     env:
@@ -129,7 +136,7 @@ jobs:
   # images are built on top of it.
   build-crossdeps-amd64:
     needs: preflight
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.skip_dependency_images == false }}
+    if: ${{ (github.event_name != 'workflow_dispatch' || inputs.skip_dependency_images == false) && inputs.only_skiasharp != true }}
     runs-on: ${{ vars.BUILD_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 120
     steps:
@@ -156,7 +163,7 @@ jobs:
   # disk cleanup below.
   build-lns8-crossdeps-builder:
     needs: [preflight, build-crossdeps-amd64]
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.skip_dependency_images == false }}
+    if: ${{ (github.event_name != 'workflow_dispatch' || inputs.skip_dependency_images == false) && inputs.only_skiasharp != true }}
     runs-on: ${{ vars.BUILD_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 350
     steps:
@@ -183,7 +190,7 @@ jobs:
     needs: [promote-remote-parents, build-lns8-crossdeps-builder]
     # Skipped together with the other crossdeps jobs when skip_dependency_images is set;
     # build-cross-image-lns8 then consumes the parents that are already in GHCR.
-    if: ${{ (github.event_name != 'workflow_dispatch' || inputs.skip_dependency_images == false) && !cancelled() && !failure() }}
+    if: ${{ (github.event_name != 'workflow_dispatch' || inputs.skip_dependency_images == false) && !cancelled() && !failure() && inputs.only_skiasharp != true }}
     runs-on: ${{ vars.BUILD_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 120
     steps:
@@ -207,7 +214,7 @@ jobs:
   # single job would exhaust the runner's disk. They only wait for the promoted parents.
   build-cross-images:
     needs: promote-remote-parents
-    if: ${{ !cancelled() && !failure() }}
+    if: ${{ !cancelled() && !failure() && inputs.only_skiasharp != true }}
     runs-on: ${{ vars.BUILD_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 180
     strategy:
@@ -238,7 +245,7 @@ jobs:
   # waiting for them would stall the other three images for hours.
   build-cross-image-lns8:
     needs: build-lns8-crossdeps-llvm
-    if: ${{ !cancelled() && !failure() }}
+    if: ${{ !cancelled() && !failure() && inputs.only_skiasharp != true }}
     runs-on: ${{ vars.BUILD_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 180
     steps:
@@ -264,7 +271,7 @@ jobs:
   # One runner per image: the parent is 6-6.5 GB and is pulled on every job.
   build-slim-images:
     needs: [build-cross-images, build-cross-image-lns8]
-    if: ${{ !cancelled() && !failure() }}
+    if: ${{ !cancelled() && !failure() && inputs.only_skiasharp != true }}
     runs-on: ${{ vars.BUILD_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 90
     strategy:
@@ -291,9 +298,47 @@ jobs:
         with:
           paths: ${{ matrix.path }}
 
+  # SkiaSharp-specific additive images: slim toolchain + build/fontconfig tools.
+  # These are separate tags; the slim tags above remain untouched.
+  build-skiasharp-images:
+    needs: [build-slim-images]
+    if: ${{ always() && !cancelled() && !failure() && (inputs.only_skiasharp == true || needs.build-slim-images.result == 'success') }}
+    runs-on: ${{ vars.BUILD_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - path: src/azurelinux/3.0/llvm/22.1.8/cross/loongarch64-lns8-skiasharp
+            base: azurelinux-3.0-llvm-22.1.8-cross-loongarch64-lns8
+          - path: src/azurelinux/3.0/llvm/20.1.8/cross/loongarch64-lns23-skiasharp
+            base: azurelinux-3.0-llvm-20.1.8-cross-loongarch64-lns23
+          - path: src/azurelinux/3.0/llvm/20.1.8/cross/loongarch64-musl-skiasharp
+            base: azurelinux-3.0-llvm-20.1.8-cross-loongarch64-musl
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc || true
+          docker image prune -af || true
+          df -h /
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # The slim parent is a tag in this repo's manifest, not an external base, so
+      # ImageBuilder expects it to be present locally and inspects it without pulling.
+      - name: Pull the slim base image
+        run: docker pull "ghcr.io/${{ github.repository }}:${{ matrix.base }}"
+      - uses: ./.github/actions/imagebuilder-publish
+        with:
+          paths: ${{ matrix.path }}
+
   verify:
-    needs: [build-cross-images, build-cross-image-lns8, build-slim-images]
-    if: ${{ !cancelled() && !failure() }}
+    needs: [build-cross-images, build-cross-image-lns8, build-slim-images, build-skiasharp-images]
+    if: ${{ always() && !cancelled() && !failure() }}
     runs-on: ${{ vars.BUILD_RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Log in to GHCR
@@ -303,18 +348,33 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Check that every published tag resolves
+        env:
+          ONLY_SKIASHARP: ${{ inputs.only_skiasharp }}
         run: |
           set -euo pipefail
-          for tag in \
-            azurelinux-3.0-net10.0-crossdeps-builder-lns8-amd64 \
-            azurelinux-3.0-net10.0-crossdeps-llvm-lns8-amd64 \
-            azurelinux-3.0-net10.0-cross-loongarch64 \
-            azurelinux-3.0-net10.0-cross-loongarch64-musl \
-            azurelinux-3.0-net10.0-cross-loongarch64-lns23 \
-            azurelinux-3.0-net10.0-cross-loongarch64-lns8 \
-            azurelinux-3.0-llvm-22.1.8-cross-loongarch64-lns8 \
-            azurelinux-3.0-llvm-20.1.8-cross-loongarch64-lns23 \
-            azurelinux-3.0-llvm-20.1.8-cross-loongarch64-musl; do
+          if [ "$ONLY_SKIASHARP" = "true" ]; then
+            tags=(
+              azurelinux-3.0-llvm-22.1.8-cross-loongarch64-lns8-skiasharp
+              azurelinux-3.0-llvm-20.1.8-cross-loongarch64-lns23-skiasharp
+              azurelinux-3.0-llvm-20.1.8-cross-loongarch64-musl-skiasharp
+            )
+          else
+            tags=(
+              azurelinux-3.0-net10.0-crossdeps-builder-lns8-amd64
+              azurelinux-3.0-net10.0-crossdeps-llvm-lns8-amd64
+              azurelinux-3.0-net10.0-cross-loongarch64
+              azurelinux-3.0-net10.0-cross-loongarch64-musl
+              azurelinux-3.0-net10.0-cross-loongarch64-lns23
+              azurelinux-3.0-net10.0-cross-loongarch64-lns8
+              azurelinux-3.0-llvm-22.1.8-cross-loongarch64-lns8
+              azurelinux-3.0-llvm-22.1.8-cross-loongarch64-lns8-skiasharp
+              azurelinux-3.0-llvm-20.1.8-cross-loongarch64-lns23
+              azurelinux-3.0-llvm-20.1.8-cross-loongarch64-lns23-skiasharp
+              azurelinux-3.0-llvm-20.1.8-cross-loongarch64-musl
+              azurelinux-3.0-llvm-20.1.8-cross-loongarch64-musl-skiasharp
+            )
+          fi
+          for tag in "${tags[@]}"; do
             docker manifest inspect "ghcr.io/${{ github.repository }}:${tag}" > /dev/null
             echo "OK  ghcr.io/${{ github.repository }}:${tag}"
           done

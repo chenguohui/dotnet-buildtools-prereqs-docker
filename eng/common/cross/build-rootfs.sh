@@ -528,7 +528,9 @@ ensureDownloadTool()
 }
 
 if [[ "$__CodeName" == "alpine" ]]; then
-    __ApkToolsVersion=3.0.9-r0
+    # Alpine removes superseded apk-tools-static versions from versioned repos, so this
+    # pin must track the version currently published in v3.24/main.
+    __ApkToolsVersion=3.0.11-r0
     __ApkToolsDir="$(mktemp -d)"
     __ApkKeysDir="$(mktemp -d)"
     arch="$(uname -m)"
@@ -545,9 +547,9 @@ if [[ "$__CodeName" == "alpine" ]]; then
     fi
 
     if [[ "$arch" == "x86_64" ]]; then
-        __ApkToolsSHA512SUM="c97f27bef2940bb6c23323bf9fe0f3c60932a3c676f1cea23d5f5664ee8be27f349bb0c905f5f3e1fe0b04cfd79d6e422829c49b12cacbce21b02d9b2d1fa083"
+        __ApkToolsSHA512SUM="b2cc0d754863fea75262895c86fca9c53ccb20f062691345d8999e0c998c579c5d128b5fbc9753ed28f60ba45f7a134dc58e0053a74da4cd2d32881e20316de4"
     elif [[ "$arch" == "aarch64" ]]; then
-        __ApkToolsSHA512SUM="121b77c2e1ac3c856e168c335d57887ab9716bf6b704e30309c37cf8d0935f72a1775aa6628ec1f73eeec0ca7282f4b40836887e62dac94063485b496ad460c9"
+        __ApkToolsSHA512SUM="a465db875678f4905657779128a81860b38131d24bafac12228d8368fc03a216464ab0bbf1a5b6c58022926edc21acbf00b9f79f894b5ba550410172edfb4b11"
     else
         >&2 echo "ERROR: Unsupported apk-tools-static host architecture '$arch'."
         exit 1

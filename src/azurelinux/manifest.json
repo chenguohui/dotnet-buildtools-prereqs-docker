@@ -460,6 +460,18 @@
         {
           "platforms": [
             {
+              "dockerfile": "src/azurelinux/3.0/llvm/22.1.8/cross/loongarch64-lns8-skiasharp",
+              "os": "linux",
+              "osVersion": "azurelinux3.0",
+              "tags": {
+                "azurelinux-3.0-llvm-22.1.8-cross-loongarch64-lns8-skiasharp": {}
+              }
+            }
+          ]
+        },
+        {
+          "platforms": [
+            {
               "dockerfile": "src/azurelinux/3.0/llvm/20.1.8/cross/loongarch64-lns23",
               "os": "linux",
               "osVersion": "azurelinux3.0",
@@ -472,11 +484,35 @@
         {
           "platforms": [
             {
+              "dockerfile": "src/azurelinux/3.0/llvm/20.1.8/cross/loongarch64-lns23-skiasharp",
+              "os": "linux",
+              "osVersion": "azurelinux3.0",
+              "tags": {
+                "azurelinux-3.0-llvm-20.1.8-cross-loongarch64-lns23-skiasharp": {}
+              }
+            }
+          ]
+        },
+        {
+          "platforms": [
+            {
               "dockerfile": "src/azurelinux/3.0/llvm/20.1.8/cross/loongarch64-musl",
               "os": "linux",
               "osVersion": "azurelinux3.0",
               "tags": {
                 "azurelinux-3.0-llvm-20.1.8-cross-loongarch64-musl": {}
+              }
+            }
+          ]
+        },
+        {
+          "platforms": [
+            {
+              "dockerfile": "src/azurelinux/3.0/llvm/20.1.8/cross/loongarch64-musl-skiasharp",
+              "os": "linux",
+              "osVersion": "azurelinux3.0",
+              "tags": {
+                "azurelinux-3.0-llvm-20.1.8-cross-loongarch64-musl-skiasharp": {}
               }
             }
           ]

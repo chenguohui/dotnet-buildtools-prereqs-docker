@@ -3,6 +3,12 @@ ARG ROOTFS_DIR=/crossrootfs/loongarch64
 FROM mcr.microsoft.com/dotnet-buildtools/prereqs:azurelinux-3.0-net10.0-crossdeps-builder-amd64 AS builder
 ARG ROOTFS_DIR
 
+# Use this repo's build-rootfs.sh instead of the copy baked into the promoted base image.
+# The base image is pulled from MCR, so its apk-tools-static pin goes stale independently
+# of this workflow; this COPY keeps the fix in eng/common effective. Stage-EngCommon.ps1
+# stages eng/common next to this Dockerfile because of the COPY.
+COPY eng/common/cross/ /scripts/eng/common/cross/
+
 RUN SSL_CERT_FILE=/etc/pki/tls/certs/ca-bundle.crt /scripts/eng/common/cross/build-rootfs.sh loongarch64 alpineedge --skipunmount --skipemulation
 
 RUN TARGET_TRIPLE="loongarch64-alpine-linux-musl" && \

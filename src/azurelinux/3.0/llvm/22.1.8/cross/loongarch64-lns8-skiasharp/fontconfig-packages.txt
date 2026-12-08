@@ -1,0 +1,12 @@
+# Extra lns8 sysroot packages needed by the fontconfig-enabled SkiaSharp build.
+# install-rpms.py does not resolve dependencies, so the chain is explicit.
+fontconfig
+fontconfig-devel
+freetype
+freetype-devel
+expat
+expat-devel
+libpng
+libpng-devel
+bzip2-libs
+bzip2-devel
